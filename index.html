@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>웹소설 읽은 화수 체크</title>
+<style>
+  :root{
+    --bg:#0f1724; --card:#0b1220; --accent:#7dd3fc; --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.03);
+  }
+  html,body{height:100%; margin:0; font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+  body{
+    background: linear-gradient(180deg,#071022 0%, #0c1a2a 100%);
+    color:#e6f0ff; display:flex; align-items:center; justify-content:center; padding-bottom:90px;
+  }
+
+  .app{
+    width: min(920px, 96%); max-width:1100px; min-height:540px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px; box-shadow: 0 8px 40px rgba(2,6,23,0.7);
+    padding:28px; position:relative; overflow:hidden;
+  }
+
+  header{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;}
+  h1{margin:0; font-size:20px; color:var(--accent);}
+  p.lead{margin:0; color:var(--muted); font-size:13px;}
+
+  .content{display:flex; gap:20px;}
+  .sidebar{width:300px; background:var(--card); padding:16px; border-radius:10px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);}
+  .main{flex:1; padding:16px; background: linear-gradient(180deg, rgba(255,255,255,0.01), transparent); border-radius:10px;}
+
+  .story-item{background:var(--glass); padding:12px; border-radius:8px; margin-bottom:10px; cursor:pointer; transition:transform .12s ease; border:1px solid rgba(255,255,255,0.02);}
+  .story-item:hover{transform:translateY(-4px)}
+  .story-title{font-weight:700; font-size:14px; color:#fff; margin-bottom:6px;}
+  .story-sub{font-size:12px; color:var(--muted);}
+
+  .status{margin-top:12px; font-size:13px; color:var(--muted);}
+
+  /* Start button at bottom, italic */
+  .start-wrap{
+    position: fixed; left:50%; transform:translateX(-50%); bottom:18px;
+  }
+  .start-btn{
+    font-style: italic;
+    padding:12px 22px; border-radius:999px; border:1px solid rgba(255,255,255,0.06);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    color:#dff6ff; cursor:pointer; font-size:16px; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+
+  /* Modal */
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(1,6,12,0.6); display:none; align-items:center; justify-content:center; z-index:40;}
+  .modal{ width: min(560px, 94%); background:#071426; border-radius:12px; padding:18px; border:1px solid rgba(255,255,255,0.04); box-shadow:0 12px 40px rgba(0,0,0,0.7);}
+  .modal h2{margin:0 0 8px 0; color:var(--accent);}
+  .modal p{color:var(--muted); margin-top:0; margin-bottom:12px;}
+  .row{display:flex; gap:8px; align-items:center;}
+  .input{flex:1; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:rgba(255,255,255,0.01); color:#e6f0ff;}
+  .btn{padding:10px 14px; border-radius:8px; background:linear-gradient(180deg,#0ea5b7,#0284c7); color:white; border:none; cursor:pointer;}
+  .btn.ghost{background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--muted);}
+  .small{font-size:12px; color:var(--muted); margin-top:6px;}
+
+  /* story modal */
+  .meta-row{display:flex; gap:8px; margin-top:12px; align-items:center;}
+  .num-input{width:110px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:#e6f0ff; text-align:center;}
+
+  footer.app-footer{position:absolute; left:0; right:0; bottom:0; padding:10px 28px; display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:13px;}
+  .download-btn{background:transparent; border:1px dashed rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px; color:var(--muted); cursor:pointer;}
+  .note{font-size:12px; color:var(--muted);}
+
+  /* disabled look */
+  .disabled{opacity:0.55; pointer-events:none;}
+  .hint{font-size:12px; color:#fca5a5;}
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>웹소설 진도 체크</h1>
+        <p class="lead">GitHub Pages에서 바로 실행되는 개인용 웹소설 메모 앱</p>
+      </div>
+    </header>
+    <div class="content">
+      <aside class="sidebar">
+        <strong>작품 목록</strong>
+        <div id="stories"></div>
+        <div class="status">권한: <span id="authText">비로그인(읽기전용)</span></div>
+      </aside>
+      <main class="main">
+        <h2 id="mainTitle">작품을 선택하세요</h2>
+        <section id="storyArea" style="display:none;">
+          <div>
+            <div id="storyName" style="font-weight:bold;font-size:16px;"></div>
+            <p id="storyDesc" style="color:#94a3b8;font-size:13px;"></p>
+            <p>저장된 진도: <span id="savedProgress">-</span></p>
+            <div class="meta-row">
+              <input id="progressInput" class="num-input" type="number" placeholder="예: 12">
+              <button id="saveBtn" class="btn">저장</button>
+              <button id="resetBtn" class="btn ghost">초기화</button>
+            </div>
+            <div class="small" id="editHint">읽기 전용 모드입니다.</div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="start-wrap">
+    <button id="startBtn" class="start-btn"><em>시작</em></button>
+  </div>
+
+  <div id="pwModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>암호 입력</h2>
+      <p>편집 권한을 얻으려면 4자리 암호를 입력하세요.</p>
+      <div class="row">
+        <input id="pwInput" class="input" type="password" maxlength="4" placeholder="4자리 숫자">
+        <button id="pwEnter" class="btn">입력</button>
+        <button id="pwGuest" class="btn ghost">읽기전용</button>
+      </div>
+      <div id="pwMsg" class="small" style="color:#fca5a5;"></div>
+    </div>
+  </div>
+
+<script>
+const DEFAULT_PASSWORD = "1234";
+const STORIES = [
+  {id:"g1", title:"괴담에 떨어져도 출근을 해야 하는구나", desc:"괴담 속에서도 출근은 계속된다."},
+  {id:"ex2", title:"샘플 작품 2", desc:"테스트용 예시입니다."}
+];
+const auth = {loggedIn:false};
+let current=null;
+
+function renderList(){
+  const wrap=document.getElementById('stories');
+  wrap.innerHTML='';
+  STORIES.forEach(s=>{
+    const el=document.createElement('div');
+    el.className='story-item';
+    el.textContent=s.title;
+    el.onclick=()=>openStory(s.id);
+    wrap.appendChild(el);
+  });
+}
+function openStory(id){
+  current=id;
+  const s=STORIES.find(x=>x.id===id);
+  document.getElementById('storyArea').style.display='block';
+  document.getElementById('storyName').textContent=s.title;
+  document.getElementById('storyDesc').textContent=s.desc;
+  const val=localStorage.getItem('p_'+id)||'-';
+  document.getElementById('savedProgress').textContent=(val==='-'?'-':val+'화');
+  document.getElementById('progressInput').value=(val==='-'?'':val);
+  updateEditState();
+}
+function updateEditState(){
+  const can=auth.loggedIn;
+  document.getElementById('authText').textContent=can?'로그인(편집 가능)':'비로그인(읽기전용)';
+  document.getElementById('saveBtn').disabled=!can;
+  document.getElementById('resetBtn').disabled=!can;
+  document.getElementById('progressInput').disabled=!can;
+  document.getElementById('editHint').textContent=can?'편집 가능합니다.':'읽기 전용 모드입니다.';
+}
+document.getElementById('saveBtn').onclick=()=>{
+  if(!auth.loggedIn) return alert('권한이 없습니다');
+  const v=document.getElementById('progressInput').value.trim();
+  if(!v) return alert('값을 입력하세요');
+  localStorage.setItem('p_'+current,v);
+  alert('저장됨');
+  openStory(current);
+};
+document.getElementById('resetBtn').onclick=()=>{
+  if(!auth.loggedIn) return alert('권한이 없습니다');
+  localStorage.removeItem('p_'+current);
+  openStory(current);
+};
+document.getElementById('startBtn').onclick=()=>{
+  document.getElementById('pwModal').style.display='flex';
+  document.getElementById('pwInput').focus();
+};
+document.getElementById('pwEnter').onclick=()=>{
+  const v=document.getElementById('pwInput').value;
+  if(v===DEFAULT_PASSWORD){
+    auth.loggedIn=true;
+    document.getElementById('pwModal').style.display='none';
+    updateEditState();
+    alert('편집 권한이 활성화되었습니다.');
+  }else{
+    document.getElementById('pwMsg').textContent='암호가 틀렸습니다.';
+  }
+};
+document.getElementById('pwGuest').onclick=()=>{
+  auth.loggedIn=false;
+  document.getElementById('pwModal').style.display='none';
+  updateEditState();
+};
+renderList();
+updateEditState();
+</script>
+</body>
+</html>
